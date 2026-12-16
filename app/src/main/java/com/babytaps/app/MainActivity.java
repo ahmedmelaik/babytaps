@@ -1,0 +1,370 @@
+package com.babytaps.app;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public class MainActivity extends Activity {
+    private static final long HOLD_MS = 3000;
+    private static final long AUTO_MS = 3 * 60 * 1000;
+    private static final String[] NAMES = {"✨ النجوم", "🌊 البحر والمية", "🏖️ الرمل", "🧸 الأشكال اللي بتتحرك", "🫧 الفقاعات"};
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private FrameLayout root, sceneHolder;
+    private GateView gate;
+    private View menu;
+    private SharedPreferences prefs;
+    private int sceneIndex;
+    private boolean exiting;
+    private float dp;
+
+    private int gatePointer = -1;
+    private long gateStart;
+    private float gateX, gateY;
+
+    private final Runnable gateTick = new Runnable() {
+        @Override
+        public void run() {
+            if (gatePointer < 0) return;
+            float p = (SystemClock.uptimeMillis() - gateStart) / (float) HOLD_MS;
+            gate.setProgress(p);
+            if (p >= 1f) {
+                gatePointer = -1;
+                gate.setProgress(0);
+                showMenu();
+            } else {
+                handler.postDelayed(this, 16);
+            }
+        }
+    };
+
+    private final Runnable autoNext = new Runnable() {
+        @Override
+        public void run() {
+            if (menu == null) showScene((sceneIndex + 1) % NAMES.length);
+            handler.postDelayed(this, AUTO_MS);
+        }
+    };
+
+    private final Runnable closeMenuRunnable = new Runnable() {
+        @Override
+        public void run() {
+            closeMenu();
+        }
+    };
+
+    private final Runnable hideBars = new Runnable() {
+        @Override
+        public void run() {
+            hideSystemUi();
+        }
+    };
+
+    private final Runnable lockRunnable = new Runnable() {
+        @Override
+        public void run() {
+            startPinning();
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        dp = getResources().getDisplayMetrics().density;
+        prefs = getSharedPreferences("babytaps", MODE_PRIVATE);
+        Sfx.enabled = prefs.getBoolean("sound", true);
+        Sfx.init(this);
+
+        Window win = getWindow();
+        win.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        try {
+            // Draw under the camera notch on Android 9+ (LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES = 1).
+            WindowManager.LayoutParams lp = win.getAttributes();
+            lp.getClass().getField("layoutInDisplayCutoutMode").setInt(lp, 1);
+            win.setAttributes(lp);
+        } catch (Throwable ignored) {
+        }
+
+        root = new FrameLayout(this);
+        sceneHolder = new FrameLayout(this);
+        root.addView(sceneHolder, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        gate = new GateView(this);
+        root.addView(gate, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+
+        win.getDecorView().setOnSystemUiVisibilityChangeListener(new View.OnSystemUiVisibilityChangeListener() {
+            @Override
+            public void onSystemUiVisibilityChange(int visibility) {
+                if ((visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
+                    handler.removeCallbacks(hideBars);
+                    handler.postDelayed(hideBars, 1500);
+                }
+            }
+        });
+
+        showScene(prefs.getInt("scene", 0));
+    }
+
+    private void showScene(int i) {
+        if (i < 0 || i >= NAMES.length) i = 0;
+        sceneIndex = i;
+        prefs.edit().putInt("scene", i).apply();
+        sceneHolder.removeAllViews();
+        View v;
+        switch (i) {
+            case 1: v = new WaterScene(this); break;
+            case 2: v = new SandScene(this); break;
+            case 3: v = new ToysScene(this); break;
+            case 4: v = new BubblesScene(this); break;
+            default: v = new StarsScene(this); break;
+        }
+        sceneHolder.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideSystemUi() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+    }
+
+    /** Pins the app to the screen, so Home / Recents / Back cannot leave it. */
+    private void startPinning() {
+        if (exiting || !prefs.getBoolean("lock", true)) return;
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am.getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE) startLockTask();
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        hideSystemUi();
+        handler.postDelayed(lockRunnable, 600);
+        handler.removeCallbacks(autoNext);
+        if (prefs.getBoolean("auto", false)) handler.postDelayed(autoNext, AUTO_MS);
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(lockRunnable);
+        handler.removeCallbacks(autoNext);
+        cancelGate();
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        // Ignored on purpose: the baby must not leave by pressing Back.
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SEARCH) return true;
+        return super.onKeyDown(keyCode, event);
+    }
+
+    // ---------- parent gate: hold the faint circle in the top corner for 3 seconds ----------
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (menu == null) {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
+                int i = e.getActionIndex();
+                float x = e.getX(i), y = e.getY(i);
+                float dx = x - gate.centerX(), dy = y - gate.centerY();
+                if (gatePointer < 0 && dx * dx + dy * dy < (40 * dp) * (40 * dp)) {
+                    gatePointer = e.getPointerId(i);
+                    gateStart = SystemClock.uptimeMillis();
+                    gateX = x;
+                    gateY = y;
+                    handler.removeCallbacks(gateTick);
+                    handler.post(gateTick);
+                }
+            } else if (a == MotionEvent.ACTION_MOVE && gatePointer >= 0) {
+                int i = e.findPointerIndex(gatePointer);
+                if (i < 0 || Math.hypot(e.getX(i) - gateX, e.getY(i) - gateY) > 30 * dp) cancelGate();
+            } else if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP)
+                    && e.getPointerId(e.getActionIndex()) == gatePointer) {
+                cancelGate();
+            } else if (a == MotionEvent.ACTION_CANCEL) {
+                cancelGate();
+            }
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    private void cancelGate() {
+        gatePointer = -1;
+        handler.removeCallbacks(gateTick);
+        if (gate != null) gate.setProgress(0);
+    }
+
+    // ---------- parent menu ----------
+
+    private Button button(String text, int bg, int fg) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextSize(18);
+        b.setTextColor(fg);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(bg);
+        d.setCornerRadius(16 * dp);
+        b.setBackground(d);
+        b.setPadding((int) (16 * dp), (int) (12 * dp), (int) (16 * dp), (int) (12 * dp));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (300 * dp), ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, (int) (5 * dp), 0, (int) (5 * dp));
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void showMenu() {
+        if (menu != null) return;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(0xDD101025);
+        overlay.setClickable(true);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = (int) (20 * dp);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("قائمة الأهل");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(24);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("اختار الشاشة");
+        hint.setTextColor(0xAAFFFFFF);
+        hint.setTextSize(15);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, (int) (4 * dp), 0, (int) (8 * dp));
+        box.addView(hint);
+
+        for (int i = 0; i < NAMES.length; i++) {
+            final int idx = i;
+            Button b = button(NAMES[i], i == sceneIndex ? 0xFFFFC234 : 0xFFFFFFFF, 0xFF1D1D35);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showScene(idx);
+                    closeMenu();
+                }
+            });
+            box.addView(b);
+        }
+
+        final boolean auto = prefs.getBoolean("auto", false);
+        Button autoB = button(auto ? "تغيير الشاشة لوحدها كل ٣ دقايق: شغّال" : "تغيير الشاشة لوحدها كل ٣ دقايق: مقفول", 0xFF3B3B6B, Color.WHITE);
+        autoB.setTextSize(15);
+        autoB.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putBoolean("auto", !auto).apply();
+                handler.removeCallbacks(autoNext);
+                if (!auto) handler.postDelayed(autoNext, AUTO_MS);
+                closeMenu();
+                showMenu();
+            }
+        });
+        box.addView(autoB);
+
+        Button soundB = button(Sfx.enabled ? "الصوت: شغّال 🔊" : "الصوت: مقفول 🔇", 0xFF3B3B6B, Color.WHITE);
+        soundB.setTextSize(15);
+        soundB.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Sfx.enabled = !Sfx.enabled;
+                prefs.edit().putBoolean("sound", Sfx.enabled).apply();
+                closeMenu();
+                showMenu();
+            }
+        });
+        box.addView(soundB);
+
+        Button resume = button("▶ رجوع للعب", 0xFF51CF66, Color.WHITE);
+        resume.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeMenu();
+            }
+        });
+        box.addView(resume);
+
+        Button exit = button("خروج من التطبيق", 0xFFFF5A5F, Color.WHITE);
+        exit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                exitApp();
+            }
+        });
+        box.addView(exit);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        overlay.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        menu = overlay;
+        handler.removeCallbacks(closeMenuRunnable);
+        handler.postDelayed(closeMenuRunnable, 20000);
+    }
+
+    private void closeMenu() {
+        handler.removeCallbacks(closeMenuRunnable);
+        if (menu != null) {
+            root.removeView(menu);
+            menu = null;
+        }
+        hideSystemUi();
+    }
+
+    private void exitApp() {
+        exiting = true;
+        handler.removeCallbacksAndMessages(null);
+        try {
+            stopLockTask();
+        } catch (Exception ignored) {
+        }
+        finish();
+    }
+}

@@ -1,0 +1,199 @@
+package com.babytaps.app;
+
+import android.content.Context;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
+import android.os.SystemClock;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.Random;
+
+/** Soft sound effects, synthesised at start-up so the app ships with no audio files. */
+public final class Sfx {
+    public static final int CHIME = 0, TWINKLE = 1, BLOOP = 2, POP = 3, BOING = 4, SAND = 5;
+    private static final int COUNT = 6;
+    private static final int SR = 22050;
+    private static final float[] PENTA = {1f, 1.125f, 1.25f, 1.5f, 1.6667f, 2f};
+
+    private static SoundPool pool;
+    private static final int[] ids = new int[COUNT];
+    private static final long[] last = new long[COUNT];
+    public static boolean enabled = true;
+
+    private Sfx() { }
+
+    public static void init(Context ctx) {
+        if (pool != null) return;
+        pool = new SoundPool.Builder()
+                .setMaxStreams(10)
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build())
+                .build();
+        File dir = ctx.getCacheDir();
+        ids[CHIME] = load(dir, "chime", chime());
+        ids[TWINKLE] = load(dir, "twinkle", twinkle());
+        ids[BLOOP] = load(dir, "bloop", bloop());
+        ids[POP] = load(dir, "pop", pop());
+        ids[BOING] = load(dir, "boing", boing());
+        ids[SAND] = load(dir, "sand", sand());
+    }
+
+    /** Pick a random note from a pentatonic scale, so random taps always sound nice together. */
+    public static float note(Random r, float base) {
+        return base * PENTA[r.nextInt(PENTA.length)];
+    }
+
+    public static void play(int sound, float rate, float vol, int minGapMs) {
+        if (!enabled || pool == null || ids[sound] == 0) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - last[sound] < minGapMs) return;
+        last[sound] = now;
+        float r = rate < 0.5f ? 0.5f : (rate > 2f ? 2f : rate);
+        pool.play(ids[sound], vol, vol, 1, 0, r);
+    }
+
+    private static int load(File dir, String name, float[] pcm) {
+        File f = new File(dir, "sfx_" + name + "_v1.wav");
+        try {
+            writeWav(f, pcm);
+            return pool.load(f.getAbsolutePath(), 1);
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    private static float[] buf(float seconds) {
+        return new float[(int) (SR * seconds)];
+    }
+
+    private static float attack(float t, float a) {
+        return t < a ? t / a : 1f;
+    }
+
+    private static float[] chime() {
+        float[] s = buf(1.3f);
+        float f = 660f;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            double w = 2 * Math.PI * f * t;
+            float v = (float) (Math.sin(w) + 0.35 * Math.sin(2 * w) * Math.exp(-t * 2) + 0.12 * Math.sin(3.01 * w) * Math.exp(-t * 4));
+            s[n] = 0.32f * v * attack(t, 0.004f) * (float) Math.exp(-t * 3.2);
+        }
+        return s;
+    }
+
+    private static float[] twinkle() {
+        float[] s = buf(0.35f);
+        float f = 1320f;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            double w = 2 * Math.PI * f * t;
+            s[n] = 0.25f * (float) (Math.sin(w) + 0.3 * Math.sin(2.76 * w)) * attack(t, 0.003f) * (float) Math.exp(-t * 12);
+        }
+        return s;
+    }
+
+    private static float[] bloop() {
+        float dur = 0.22f;
+        float[] s = buf(dur);
+        double ph = 0;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            float f = 260f + 520f * (float) Math.pow(t / dur, 0.7);
+            ph += 2 * Math.PI * f / SR;
+            float env = (float) Math.pow(Math.sin(Math.PI * t / dur), 1.5);
+            s[n] = 0.5f * (float) Math.sin(ph) * env;
+        }
+        return s;
+    }
+
+    private static float[] pop() {
+        float[] s = buf(0.1f);
+        Random r = new Random(7);
+        double ph = 0;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            float f = 1000f * (float) Math.exp(-t * 25) + 180f;
+            ph += 2 * Math.PI * f / SR;
+            float noise = (r.nextFloat() * 2 - 1) * 0.15f * (float) Math.exp(-t * 80);
+            s[n] = (0.6f * (float) Math.sin(ph) + noise) * attack(t, 0.001f) * (float) Math.exp(-t * 40);
+        }
+        return s;
+    }
+
+    private static float[] boing() {
+        float[] s = buf(0.5f);
+        double ph = 0;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            float f = 200f + 110f * (float) (Math.exp(-t * 5) * Math.sin(2 * Math.PI * 9 * t));
+            ph += 2 * Math.PI * f / SR;
+            s[n] = 0.5f * (float) Math.sin(ph) * attack(t, 0.003f) * (float) Math.exp(-t * 5);
+        }
+        return s;
+    }
+
+    private static float[] sand() {
+        float dur = 0.22f;
+        float[] s = buf(dur);
+        Random r = new Random(3);
+        float y = 0;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            float x = r.nextFloat() * 2 - 1;
+            y += 0.45f * (x - y);
+            s[n] = 0.4f * y * (float) Math.sin(Math.PI * t / dur);
+        }
+        return s;
+    }
+
+    private static void writeWav(File f, float[] pcm) throws IOException {
+        int dataLen = pcm.length * 2;
+        byte[] b = new byte[44 + dataLen];
+        putStr(b, 0, "RIFF");
+        putInt(b, 4, 36 + dataLen);
+        putStr(b, 8, "WAVE");
+        putStr(b, 12, "fmt ");
+        putInt(b, 16, 16);
+        putShort(b, 20, 1);
+        putShort(b, 22, 1);
+        putInt(b, 24, SR);
+        putInt(b, 28, SR * 2);
+        putShort(b, 32, 2);
+        putShort(b, 34, 16);
+        putStr(b, 36, "data");
+        putInt(b, 40, dataLen);
+        for (int i = 0; i < pcm.length; i++) {
+            float v = pcm[i];
+            if (v > 1f) v = 1f;
+            if (v < -1f) v = -1f;
+            putShort(b, 44 + i * 2, (int) (v * 32000));
+        }
+        FileOutputStream out = new FileOutputStream(f);
+        try {
+            out.write(b);
+        } finally {
+            out.close();
+        }
+    }
+
+    private static void putStr(byte[] b, int o, String s) {
+        for (int i = 0; i < 4; i++) b[o + i] = (byte) s.charAt(i);
+    }
+
+    private static void putInt(byte[] b, int o, int v) {
+        b[o] = (byte) v;
+        b[o + 1] = (byte) (v >> 8);
+        b[o + 2] = (byte) (v >> 16);
+        b[o + 3] = (byte) (v >> 24);
+    }
+
+    private static void putShort(byte[] b, int o, int v) {
+        b[o] = (byte) v;
+        b[o + 1] = (byte) (v >> 8);
+    }
+}
