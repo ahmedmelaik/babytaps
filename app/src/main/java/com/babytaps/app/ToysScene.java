@@ -14,11 +14,12 @@ import java.util.ArrayList;
 
 /** Friendly shapes with faces that can be grabbed, dragged and flung around. */
 public class ToysScene extends SceneView {
-    private static final int CIRCLE = 0, STAR = 1, HEART = 2, SQUARE = 3, TRIANGLE = 4, FLOWER = 5;
+    private static final int CIRCLE = ShapeArt.CIRCLE, STAR = ShapeArt.STAR, HEART = ShapeArt.HEART,
+            SQUARE = ShapeArt.SQUARE, TRIANGLE = ShapeArt.TRIANGLE, FLOWER = ShapeArt.FLOWER;
     private static final int[] TYPES = {CIRCLE, STAR, HEART, SQUARE, TRIANGLE, FLOWER, CIRCLE};
     private static final int[] COLORS = {0xFFFF5A5F, 0xFFFFC234, 0xFFFF7EB6, 0xFF4DABF7, 0xFF51CF66, 0xFF9775FA, 0xFFFFA94D};
 
-    private final Path[] shapes = new Path[6];
+    private final ShapeArt art = new ShapeArt();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bg = new Paint();
@@ -42,31 +43,6 @@ public class ToysScene extends SceneView {
 
     public ToysScene(Context c) {
         super(c);
-        Path p = new Path();
-        p.addCircle(0, 0, 1f, Path.Direction.CW);
-        shapes[CIRCLE] = p;
-        shapes[STAR] = makeStar(5, 1.15f, 0.6f);
-        p = new Path();
-        p.moveTo(0, 0.95f);
-        p.cubicTo(-1.5f, -0.05f, -0.95f, -1.2f, 0, -0.5f);
-        p.cubicTo(0.95f, -1.2f, 1.5f, -0.05f, 0, 0.95f);
-        p.close();
-        shapes[HEART] = p;
-        p = new Path();
-        p.addRoundRect(new RectF(-0.9f, -0.9f, 0.9f, 0.9f), 0.3f, 0.3f, Path.Direction.CW);
-        shapes[SQUARE] = p;
-        p = new Path();
-        p.moveTo(0, -1.1f);
-        p.lineTo(1f, 0.75f);
-        p.lineTo(-1f, 0.75f);
-        p.close();
-        shapes[TRIANGLE] = p;
-        p = new Path();
-        for (int i = 0; i < 6; i++) {
-            double a = i * Math.PI / 3;
-            p.addCircle((float) Math.cos(a) * 0.62f, (float) Math.sin(a) * 0.62f, 0.45f, Path.Direction.CW);
-        }
-        shapes[FLOWER] = p;
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
     }
@@ -200,51 +176,8 @@ public class ToysScene extends SceneView {
         c.translate(t.x, t.y + bob);
         c.rotate(t.rot);
         c.scale(t.r * lift * (1 + 0.18f * wave), t.r * lift * (1 - 0.18f * wave));
-        Path p = shapes[t.type];
-        boolean rounded = t.type == STAR || t.type == TRIANGLE;
-        fill.setPathEffect(rounded ? new CornerPathEffect(0.25f) : null);
-        fill.setColor(t.color);
-        c.drawPath(p, fill);
-        line.setPathEffect(fill.getPathEffect());
-        line.setStrokeWidth(0.06f);
-        line.setColor(0x33000000);
-        c.drawPath(p, line);
-        line.setPathEffect(null);
-        fill.setPathEffect(null);
-        if (t.type == FLOWER) {
-            fill.setColor(0xFFFFE8A3);
-            c.drawCircle(0, 0, 0.62f, fill);
-        }
-        fill.setColor(0x55FFFFFF);
-        oval.set(-0.55f, -0.75f, -0.05f, -0.45f);
-        if (t.type != TRIANGLE) c.drawOval(oval, fill);
-
-        float fy = t.type == TRIANGLE ? 0.2f : (t.type == HEART ? -0.05f : 0f);
-        float fs = t.type == STAR ? 0.8f : 1f;
-        // cheeks
-        fill.setColor(0x55FF6B8A);
-        c.drawCircle(-0.42f * fs, fy + 0.2f, 0.12f * fs, fill);
-        c.drawCircle(0.42f * fs, fy + 0.2f, 0.12f * fs, fill);
-        // eyes, looking the way the toy is moving
-        float lx = clamp(t.vx / (400 * dp), -1, 1) * 0.06f, ly = clamp(t.vy / (400 * dp), -1, 1) * 0.06f;
-        for (int s = -1; s <= 1; s += 2) {
-            float ex = s * 0.28f * fs, ey = fy - 0.12f;
-            if (t.blink > 0 || t.squish > 0.3f) {
-                line.setColor(0xFF2B2B3A);
-                line.setStrokeWidth(0.07f);
-                c.drawLine(ex - 0.1f * fs, ey, ex + 0.1f * fs, ey, line);
-            } else {
-                fill.setColor(0xFFFFFFFF);
-                c.drawCircle(ex, ey, 0.17f * fs, fill);
-                fill.setColor(0xFF2B2B3A);
-                c.drawCircle(ex + lx, ey + ly, 0.09f * fs, fill);
-            }
-        }
-        line.setColor(0xFF2B2B3A);
-        line.setStrokeWidth(0.07f);
-        float m = t.squish > 0.3f || t.pointer >= 0 ? 0.25f : 0.18f;
-        oval.set(-m * fs, fy - 0.05f, m * fs, fy + 0.3f);
-        c.drawArc(oval, 20, 140, false, line);
+        art.draw(c, t.type, t.color, t.blink > 0 || t.squish > 0.3f,
+                t.vx / (400 * dp), t.vy / (400 * dp), t.squish > 0.3f || t.pointer >= 0);
         c.restore();
     }
 
