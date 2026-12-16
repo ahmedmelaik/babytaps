@@ -26,7 +26,10 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     private static final long HOLD_MS = 3000;
     private static final long AUTO_MS = 3 * 60 * 1000;
-    private static final String[] NAMES = {"✨ النجوم", "🌊 البحر والمية", "🏖️ الرمل", "🧸 الأشكال اللي بتتحرك", "🫧 الفقاعات"};
+    private static final String[] NAMES = {"✨ النجوم", "🌊 البحر والمية", "🏖️ الرمل", "🧸 الأشكال", "🫧 الفقاعات",
+            "🎵 الإكسيليفون", "🌈 الرسم بالنور", "🐶 الحيوانات", "🌟 اليراعات", "🧱 أشكال بتقع"};
+    private static final int[] TIMER_OPTIONS = {0, 10, 20, 30, 45};
+    private static final int SLEEP = -1;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FrameLayout root, sceneHolder;
@@ -35,6 +38,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private int sceneIndex;
     private boolean exiting;
+    private boolean sleeping;
     private float dp;
 
     private int gatePointer = -1;
@@ -60,7 +64,7 @@ public class MainActivity extends Activity {
     private final Runnable autoNext = new Runnable() {
         @Override
         public void run() {
-            if (menu == null) showScene((sceneIndex + 1) % NAMES.length);
+            if (menu == null && !sleeping) showScene((sceneIndex + 1) % NAMES.length);
             handler.postDelayed(this, AUTO_MS);
         }
     };
@@ -69,6 +73,15 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             closeMenu();
+        }
+    };
+
+    private final Runnable sleepRunnable = new Runnable() {
+        @Override
+        public void run() {
+            sleeping = true;
+            handler.removeCallbacks(autoNext);
+            setSceneView(new SleepScene(MainActivity.this));
         }
     };
 
@@ -122,22 +135,50 @@ public class MainActivity extends Activity {
         });
 
         showScene(prefs.getInt("scene", 0));
+        scheduleSleep();
+    }
+
+    /** Starts (or restarts) the play-time timer chosen in the parent menu. */
+    private void scheduleSleep() {
+        handler.removeCallbacks(sleepRunnable);
+        int minutes = prefs.getInt("timer", 0);
+        if (minutes > 0) handler.postDelayed(sleepRunnable, minutes * 60000L);
     }
 
     private void showScene(int i) {
         if (i < 0 || i >= NAMES.length) i = 0;
         sceneIndex = i;
+        sleeping = false;
         prefs.edit().putInt("scene", i).apply();
-        sceneHolder.removeAllViews();
         View v;
         switch (i) {
             case 1: v = new WaterScene(this); break;
             case 2: v = new SandScene(this); break;
             case 3: v = new ToysScene(this); break;
             case 4: v = new BubblesScene(this); break;
+            case 5: v = new XyloScene(this); break;
+            case 6: v = new PaintScene(this); break;
+            case 7: v = new AnimalsScene(this); break;
+            case 8: v = new FirefliesScene(this); break;
+            case 9: v = new FallingScene(this); break;
             default: v = new StarsScene(this); break;
         }
+        setSceneView(v);
+    }
+
+    /** Swaps the scene with a short fade from black so changes feel soft. */
+    private void setSceneView(View v) {
+        sceneHolder.removeAllViews();
         sceneHolder.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        final View fade = new View(this);
+        fade.setBackgroundColor(Color.BLACK);
+        sceneHolder.addView(fade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        fade.animate().alpha(0f).setDuration(600).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                sceneHolder.removeView(fade);
+            }
+        });
     }
 
     @SuppressWarnings("deprecation")
@@ -167,7 +208,7 @@ public class MainActivity extends Activity {
         hideSystemUi();
         handler.postDelayed(lockRunnable, 600);
         handler.removeCallbacks(autoNext);
-        if (prefs.getBoolean("auto", false)) handler.postDelayed(autoNext, AUTO_MS);
+        if (prefs.getBoolean("auto", false) && !sleeping) handler.postDelayed(autoNext, AUTO_MS);
     }
 
     @Override
@@ -235,6 +276,10 @@ public class MainActivity extends Activity {
 
     // ---------- parent menu ----------
 
+    private int menuWidth() {
+        return (int) Math.min(getResources().getDisplayMetrics().widthPixels - 40 * dp, 560 * dp);
+    }
+
     private Button button(String text, int bg, int fg) {
         Button b = new Button(this);
         b.setText(text);
@@ -247,7 +292,7 @@ public class MainActivity extends Activity {
         d.setCornerRadius(16 * dp);
         b.setBackground(d);
         b.setPadding((int) (16 * dp), (int) (12 * dp), (int) (16 * dp), (int) (12 * dp));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (300 * dp), ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(menuWidth(), ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, (int) (5 * dp), 0, (int) (5 * dp));
         b.setLayoutParams(lp);
         return b;
@@ -281,18 +326,47 @@ public class MainActivity extends Activity {
         hint.setPadding(0, (int) (4 * dp), 0, (int) (8 * dp));
         box.addView(hint);
 
+        int gridW = menuWidth();
+        LinearLayout row = null;
         for (int i = 0; i < NAMES.length; i++) {
             final int idx = i;
-            Button b = button(NAMES[i], i == sceneIndex ? 0xFFFFC234 : 0xFFFFFFFF, 0xFF1D1D35);
+            if (i % 2 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                box.addView(row, new LinearLayout.LayoutParams(gridW, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            Button b = button(NAMES[i], i == sceneIndex && !sleeping ? 0xFFFFC234 : 0xFFFFFFFF, 0xFF1D1D35);
+            b.setTextSize(16);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins((int) (4 * dp), (int) (4 * dp), (int) (4 * dp), (int) (4 * dp));
+            b.setLayoutParams(lp);
             b.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     showScene(idx);
+                    scheduleSleep();
                     closeMenu();
                 }
             });
-            box.addView(b);
+            row.addView(b);
         }
+
+        int minutes = prefs.getInt("timer", 0);
+        int ti = 0;
+        for (int k = 0; k < TIMER_OPTIONS.length; k++) if (TIMER_OPTIONS[k] == minutes) ti = k;
+        final int nextMinutes = TIMER_OPTIONS[(ti + 1) % TIMER_OPTIONS.length];
+        Button timerB = button(minutes == 0 ? "⏰ وقت اللعب: مفتوح" : "⏰ وقت اللعب: " + minutes + " دقيقة، وبعدها شاشة النوم", 0xFF3B3B6B, Color.WHITE);
+        timerB.setTextSize(15);
+        timerB.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putInt("timer", nextMinutes).apply();
+                scheduleSleep();
+                closeMenu();
+                showMenu();
+            }
+        });
+        box.addView(timerB);
 
         final boolean auto = prefs.getBoolean("auto", false);
         Button autoB = button(auto ? "تغيير الشاشة لوحدها كل ٣ دقايق: شغّال" : "تغيير الشاشة لوحدها كل ٣ دقايق: مقفول", 0xFF3B3B6B, Color.WHITE);
@@ -322,10 +396,14 @@ public class MainActivity extends Activity {
         });
         box.addView(soundB);
 
-        Button resume = button("▶ رجوع للعب", 0xFF51CF66, Color.WHITE);
+        Button resume = button(sleeping ? "▶ صحّي ورجوع للعب" : "▶ رجوع للعب", 0xFF51CF66, Color.WHITE);
         resume.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (sleeping) {
+                    showScene(sceneIndex);
+                    scheduleSleep();
+                }
                 closeMenu();
             }
         });
