@@ -2,6 +2,7 @@ package com.babytaps.app;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -10,6 +11,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -27,7 +29,8 @@ public class MainActivity extends Activity {
     private static final long HOLD_MS = 3000;
     private static final long AUTO_MS = 3 * 60 * 1000;
     private static final String[] NAMES = {"✨ النجوم", "🌊 البحر والمية", "🏖️ الرمل", "🧸 الأشكال", "🫧 الفقاعات",
-            "🎵 الإكسيليفون", "🌈 الرسم بالنور", "🐶 الحيوانات", "🌟 اليراعات", "🧱 أشكال بتقع"};
+            "🎵 الإكسيليفون", "🌈 الرسم بالنور", "🐶 الحيوانات", "🌟 اليراعات", "🧱 أشكال بتقع",
+            "🎹 البيانو", "🌷 الجنينة"};
     private static final int[] TIMER_OPTIONS = {0, 10, 20, 30, 45};
     private static final int SLEEP = -1;
 
@@ -136,6 +139,129 @@ public class MainActivity extends Activity {
 
         showScene(prefs.getInt("scene", 0));
         scheduleSleep();
+        if (!prefs.getBoolean("intro_done", false)) showIntro(0);
+    }
+
+    // ---------- first-run introduction for the parent ----------
+
+    private static final String[][] INTRO = {
+            {"👶", "أهلاً بيك في Babytaps",
+                    "تطبيق لمس للأطفال الصغيرين.\n" + "فيه ١٢ شاشة ملوّنة، وكل لمسة بتعمل صوت وحركة حلوة.\n\n"
+                            + "مافيهوش إنترنت ولا إعلانات ولا مشتريات."},
+            {"🔒", "قائمة الأهل",
+                    "فوق على اليمين فيه دايرة صغيرة باهتة.\n\n"
+                            + "اضغط عليها وسيب صباعك ٣ ثواني لحد ما الدايرة تتملي، هتفتحلك قائمة الأهل.\n\n"
+                            + "منها تختار الشاشة، وتحدد وقت اللعب، وتقفل الصوت، وتخرج من التطبيق."},
+            {"📌", "عشان البيبي مايخرجش من التطبيق",
+                    "مرة واحدة بس:\n\n"
+                            + "١. افتح إعدادات الأمان، وشغّل «تثبيت التطبيق» (App pinning). في سامسونج اسمها «تثبيت النوافذ».\n\n"
+                            + "٢. شغّل كمان «طلب رمز PIN قبل إلغاء التثبيت».\n\n"
+                            + "٣. لما تضغط «ابدأ اللعب»، أندرويد هيسألك «تثبيت التطبيق؟»، اضغط موافق.\n\n"
+                            + "كده زرار الهوم والرجوع مش هيشتغلوا لحد ما تخرج من قائمة الأهل."}
+    };
+
+    private void showIntro(final int page) {
+        if (menu != null) {
+            handler.removeCallbacks(closeMenuRunnable);
+            root.removeView(menu);
+            menu = null;
+        }
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(0xF2141433);
+        overlay.setClickable(true);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = (int) (24 * dp);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView icon = new TextView(this);
+        icon.setText(INTRO[page][0]);
+        icon.setTextSize(64);
+        icon.setGravity(Gravity.CENTER);
+        box.addView(icon);
+
+        TextView title = new TextView(this);
+        title.setText(INTRO[page][1]);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(26);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, (int) (8 * dp), 0, (int) (12 * dp));
+        box.addView(title);
+
+        TextView body = new TextView(this);
+        body.setText(INTRO[page][2]);
+        body.setTextColor(0xDDFFFFFF);
+        body.setTextSize(18);
+        body.setGravity(Gravity.CENTER);
+        body.setLineSpacing(0, 1.2f);
+        box.addView(body, new LinearLayout.LayoutParams(menuWidth(), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // page dots
+        TextView dots = new TextView(this);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < INTRO.length; i++) sb.append(i == page ? "● " : "○ ");
+        dots.setText(sb.toString().trim());
+        dots.setTextColor(0xAAFFFFFF);
+        dots.setTextSize(16);
+        dots.setGravity(Gravity.CENTER);
+        dots.setPadding(0, (int) (16 * dp), 0, (int) (8 * dp));
+        box.addView(dots);
+
+        boolean last = page == INTRO.length - 1;
+        if (last) {
+            Button settings = button("⚙️ افتح إعدادات الأمان", 0xFF3B3B6B, Color.WHITE);
+            settings.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openSecuritySettings();
+                }
+            });
+            box.addView(settings);
+        }
+        Button next = button(last ? "🎉 ابدأ اللعب" : "التالي ←", 0xFF51CF66, Color.WHITE);
+        next.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (page < INTRO.length - 1) {
+                    showIntro(page + 1);
+                } else {
+                    prefs.edit().putBoolean("intro_done", true).apply();
+                    closeMenu();
+                    startPinning();
+                }
+            }
+        });
+        box.addView(next);
+        if (page > 0) {
+            Button back = button("→ رجوع", 0x00000000, 0xCCFFFFFF);
+            back.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showIntro(page - 1);
+                }
+            });
+            box.addView(back);
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        overlay.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        menu = overlay; // blocks the parent gate and the scene underneath while it is open
+    }
+
+    private void openSecuritySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     /** Starts (or restarts) the play-time timer chosen in the parent menu. */
@@ -161,6 +287,8 @@ public class MainActivity extends Activity {
             case 7: v = new AnimalsScene(this); break;
             case 8: v = new FirefliesScene(this); break;
             case 9: v = new FallingScene(this); break;
+            case 10: v = new PianoScene(this); break;
+            case 11: v = new GardenScene(this); break;
             default: v = new StarsScene(this); break;
         }
         setSceneView(v);
@@ -194,7 +322,7 @@ public class MainActivity extends Activity {
 
     /** Pins the app to the screen, so Home / Recents / Back cannot leave it. */
     private void startPinning() {
-        if (exiting || !prefs.getBoolean("lock", true)) return;
+        if (exiting || !prefs.getBoolean("lock", true) || !prefs.getBoolean("intro_done", false)) return;
         try {
             ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
             if (am.getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE) startLockTask();
@@ -395,6 +523,16 @@ public class MainActivity extends Activity {
             }
         });
         box.addView(soundB);
+
+        Button help = button("📖 طريقة الاستخدام وقفل الخروج", 0xFF3B3B6B, Color.WHITE);
+        help.setTextSize(15);
+        help.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showIntro(0);
+            }
+        });
+        box.addView(help);
 
         Button resume = button(sleeping ? "▶ صحّي ورجوع للعب" : "▶ رجوع للعب", 0xFF51CF66, Color.WHITE);
         resume.setOnClickListener(new View.OnClickListener() {
