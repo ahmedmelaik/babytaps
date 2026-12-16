@@ -210,6 +210,7 @@ public class ToysScene extends SceneView {
             toys.remove(t);
             toys.add(t);
             Sfx.play(Sfx.POP, 0.7f + t.type * 0.15f, 0.9f, 30);
+            for (int k = 0; k < COLORS.length; k++) if (COLORS[k] == t.color) Sfx.sayColor(k);
         } else {
             Ring r = new Ring();
             r.x = x;
