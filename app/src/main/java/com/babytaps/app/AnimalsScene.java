@@ -291,8 +291,8 @@ public class AnimalsScene extends SceneView {
                     s.animal = nextAnimal;
                     nextAnimal = (nextAnimal + 1 + rnd.nextInt(5)) % 6;
                     s.t = 0;
-                    Sfx.play(Sfx.BOING, VOICE[s.animal], 0.8f, 0);
-                    Sfx.play(Sfx.CHIME, Sfx.note(rnd, 0.75f), 0.4f, 0);
+                    if (!Sfx.playAnimal(s.animal)) Sfx.play(Sfx.BOING, VOICE[s.animal], 0.8f, 0);
+                    Sfx.play(Sfx.CHIME, Sfx.note(rnd, 0.75f), 0.3f, 0);
                 } else {
                     s.t = Math.min(s.t, 0.6f); // stay up longer when tapped again
                     Sfx.play(Sfx.POP, VOICE[s.animal], 0.7f, 80);

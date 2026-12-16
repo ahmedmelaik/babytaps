@@ -30,7 +30,9 @@ public class MainActivity extends Activity {
     private static final long AUTO_MS = 3 * 60 * 1000;
     private static final String[] NAMES = {"✨ النجوم", "🌊 البحر والمية", "🏖️ الرمل", "🧸 الأشكال", "🫧 الفقاعات",
             "🎵 الإكسيليفون", "🌈 الرسم بالنور", "🐶 الحيوانات", "🌟 اليراعات", "🧱 أشكال بتقع",
-            "🎹 البيانو", "🌷 الجنينة"};
+            "🎹 البيانو", "🌷 الجنينة", "📷 صور العيلة"};
+    private static final int PHOTOS = 12;
+    private static final int REQ_PHOTOS = 1, REQ_MIC = 2;
     private static final int[] TIMER_OPTIONS = {0, 10, 20, 30, 45};
     private static final int SLEEP = -1;
 
@@ -43,6 +45,8 @@ public class MainActivity extends Activity {
     private boolean exiting;
     private boolean sleeping;
     private float dp;
+    private android.os.Vibrator vibrator;
+    private long lastBuzz;
 
     private int gatePointer = -1;
     private long gateStart;
@@ -108,7 +112,11 @@ public class MainActivity extends Activity {
         dp = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("babytaps", MODE_PRIVATE);
         Sfx.enabled = prefs.getBoolean("sound", true);
+        Sfx.talk = prefs.getBoolean("talk", true);
         Sfx.init(this);
+        Voice.init(this);
+        Voice.enabled = prefs.getBoolean("voice", true);
+        vibrator = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
 
         Window win = getWindow();
         win.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -146,7 +154,7 @@ public class MainActivity extends Activity {
 
     private static final String[][] INTRO = {
             {"👶", "أهلاً بيك في Babytaps",
-                    "تطبيق لمس للأطفال الصغيرين.\n" + "فيه ١٢ شاشة ملوّنة، وكل لمسة بتعمل صوت وحركة حلوة.\n\n"
+                    "تطبيق لمس للأطفال الصغيرين.\n" + "فيه ١٣ شاشة ملوّنة، وكل لمسة بتعمل صوت وحركة حلوة.\n\n"
                             + "مافيهوش إنترنت ولا إعلانات ولا مشتريات."},
             {"🔒", "قائمة الأهل",
                     "فوق على اليمين فيه دايرة صغيرة باهتة.\n\n"
@@ -289,6 +297,7 @@ public class MainActivity extends Activity {
             case 9: v = new FallingScene(this); break;
             case 10: v = new PianoScene(this); break;
             case 11: v = new GardenScene(this); break;
+            case PHOTOS: v = new PhotosScene(this); break;
             default: v = new StarsScene(this); break;
         }
         setSceneView(v);
@@ -371,6 +380,10 @@ public class MainActivity extends Activity {
     public boolean dispatchTouchEvent(MotionEvent e) {
         if (menu == null) {
             int a = e.getActionMasked();
+            if ((a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) && !sleeping) {
+                buzz();
+                Voice.onTouch();
+            }
             if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
                 int i = e.getActionIndex();
                 float x = e.getX(i), y = e.getY(i);
@@ -394,6 +407,19 @@ public class MainActivity extends Activity {
             }
         }
         return super.dispatchTouchEvent(e);
+    }
+
+    /** A tiny vibration on each new touch, if the parent turned it on. */
+    @SuppressWarnings("deprecation")
+    private void buzz() {
+        if (vibrator == null || !prefs.getBoolean("vibrate", true)) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBuzz < 70) return;
+        lastBuzz = now;
+        try {
+            vibrator.vibrate(18);
+        } catch (Exception ignored) {
+        }
     }
 
     private void cancelGate() {
@@ -524,6 +550,67 @@ public class MainActivity extends Activity {
         });
         box.addView(soundB);
 
+        Button talkB = button(Sfx.talk ? "🗣️ أسامي الحيوانات والألوان: شغّال" : "🗣️ أسامي الحيوانات والألوان: مقفول", 0xFF3B3B6B, Color.WHITE);
+        talkB.setTextSize(15);
+        talkB.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Sfx.talk = !Sfx.talk;
+                prefs.edit().putBoolean("talk", Sfx.talk).apply();
+                closeMenu();
+                showMenu();
+            }
+        });
+        box.addView(talkB);
+
+        final boolean vib = prefs.getBoolean("vibrate", true);
+        Button vibB = button(vib ? "📳 اهتزاز مع اللمس: شغّال" : "📳 اهتزاز مع اللمس: مقفول", 0xFF3B3B6B, Color.WHITE);
+        vibB.setTextSize(15);
+        vibB.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putBoolean("vibrate", !vib).apply();
+                closeMenu();
+                showMenu();
+            }
+        });
+        box.addView(vibB);
+
+        Button voiceB = button("🎙️ سجّل صوتك للبيبي", 0xFF3B3B6B, Color.WHITE);
+        voiceB.setTextSize(15);
+        voiceB.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showVoicePanel();
+            }
+        });
+        box.addView(voiceB);
+
+        int photoCount = PhotoStore.list(this).length;
+        Button photosB = button(photoCount == 0 ? "📷 ضيف صور العيلة" : "📷 ضيف صور تانية (" + photoCount + " من " + PhotoStore.MAX + ")", 0xFF3B3B6B, Color.WHITE);
+        photosB.setTextSize(15);
+        photosB.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickPhotos();
+            }
+        });
+        box.addView(photosB);
+        if (photoCount > 0) {
+            Button clearB = button("🗑️ امسح صور العيلة", 0xFF3B3B6B, 0xFFFFA8A8);
+            clearB.setTextSize(15);
+            clearB.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    PhotoStore.clear(MainActivity.this);
+                    if (sceneIndex == PHOTOS) showScene(PHOTOS);
+                    closeMenu();
+                    showMenu();
+                }
+            });
+            box.addView(clearB);
+        }
+
         Button help = button("📖 طريقة الاستخدام وقفل الخروج", 0xFF3B3B6B, Color.WHITE);
         help.setTextSize(15);
         help.setOnClickListener(new View.OnClickListener() {
@@ -572,6 +659,184 @@ public class MainActivity extends Activity {
             menu = null;
         }
         hideSystemUi();
+    }
+
+    // ---------- family photos ----------
+
+    private void pickPhotos() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        // The picker is another app, so leave pinning for a moment; it comes back in onResume.
+        try {
+            stopLockTask();
+        } catch (Exception ignored) {
+        }
+        try {
+            startActivityForResult(i, REQ_PHOTOS);
+        } catch (Exception e) {
+            startPinning();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, final Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_PHOTOS || resultCode != RESULT_OK || data == null) return;
+        closeMenu();
+        final java.util.ArrayList<android.net.Uri> uris = new java.util.ArrayList<android.net.Uri>();
+        if (data.getClipData() != null) {
+            for (int k = 0; k < data.getClipData().getItemCount() && k < PhotoStore.MAX; k++) uris.add(data.getClipData().getItemAt(k).getUri());
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                for (android.net.Uri u : uris) PhotoStore.add(MainActivity.this, u);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        showScene(PHOTOS);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    // ---------- parent voice recording ----------
+
+    private void showVoicePanel() {
+        if (menu != null) {
+            handler.removeCallbacks(closeMenuRunnable);
+            root.removeView(menu);
+            menu = null;
+        }
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(0xF2141433);
+        overlay.setClickable(true);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = (int) (24 * dp);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("🎙️ صوتك للبيبي");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(24);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView body = new TextView(this);
+        body.setText("سجّل كلمة قصيرة، زي اسمه أو «برافو يا حبيبي».\nهتطلع كل شوية وهو بيلعب، وكمان لما يلمس صورة من صور العيلة.");
+        body.setTextColor(0xDDFFFFFF);
+        body.setTextSize(17);
+        body.setGravity(Gravity.CENTER);
+        body.setPadding(0, (int) (10 * dp), 0, (int) (14 * dp));
+        box.addView(body, new LinearLayout.LayoutParams(menuWidth(), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final Button rec = button(Voice.exists() ? "⏺ سجّل تاني (٣ ثواني)" : "⏺ سجّل (٣ ثواني)", 0xFFFF5A5F, Color.WHITE);
+        rec.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Voice.isRecording()) return;
+                if (android.os.Build.VERSION.SDK_INT >= 23
+                        && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+                    return;
+                }
+                record(rec);
+            }
+        });
+        box.addView(rec);
+        recordButton = rec;
+
+        if (Voice.exists()) {
+            Button play = button("▶ اسمع التسجيل", 0xFF51CF66, Color.WHITE);
+            play.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean was = Voice.enabled;
+                    Voice.enabled = true;
+                    Voice.play();
+                    Voice.enabled = was;
+                }
+            });
+            box.addView(play);
+
+            Button onoff = button(Voice.enabled ? "صوتك مع اللعب: شغّال" : "صوتك مع اللعب: مقفول", 0xFF3B3B6B, Color.WHITE);
+            onoff.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Voice.enabled = !Voice.enabled;
+                    prefs.edit().putBoolean("voice", Voice.enabled).apply();
+                    showVoicePanel();
+                }
+            });
+            box.addView(onoff);
+
+            Button del = button("🗑️ امسح التسجيل", 0xFF3B3B6B, 0xFFFFA8A8);
+            del.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Voice.delete();
+                    showVoicePanel();
+                }
+            });
+            box.addView(del);
+        }
+
+        Button back = button("رجوع للعب", 0x00000000, 0xCCFFFFFF);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeMenu();
+            }
+        });
+        box.addView(back);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        overlay.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        menu = overlay;
+    }
+
+    private Button recordButton;
+
+    private void record(final Button rec) {
+        if (!Voice.startRecording()) {
+            rec.setText("مقدرتش أسجّل، جرّب تاني");
+            return;
+        }
+        final long start = SystemClock.uptimeMillis();
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                long left = 3000 - (SystemClock.uptimeMillis() - start);
+                if (left > 0) {
+                    rec.setText("🔴 بيسجّل... " + (left / 1000 + 1));
+                    handler.postDelayed(this, 200);
+                } else {
+                    Voice.stopRecording();
+                    showVoicePanel();
+                    Voice.enabled = true;
+                    prefs.edit().putBoolean("voice", true).apply();
+                    Voice.play();
+                }
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_MIC && grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+                && recordButton != null && menu != null) {
+            record(recordButton);
+        }
     }
 
     private void exitApp() {

@@ -21,6 +21,13 @@ public final class Sfx {
     private static final int[] ids = new int[COUNT];
     private static final long[] last = new long[COUNT];
     public static boolean enabled = true;
+    /** Real animal sounds and spoken Arabic names/colours (res/raw), when present. */
+    public static boolean talk = true;
+    private static final String[] ANIMALS = {"cat", "dog", "bear", "chick", "frog", "pig"};
+    private static final String[] COLOR_NAMES = {"red", "yellow", "pink", "blue", "green", "purple", "orange"};
+    private static final int[] animalIds = new int[6], animalNameIds = new int[6], colorIds = new int[7];
+    private static final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static long lastSpeech;
 
     private Sfx() { }
 
@@ -42,6 +49,41 @@ public final class Sfx {
         ids[SAND] = load(dir, "sand", sand());
         ids[XYLO] = load(dir, "xylo", xylo());
         ids[PIANO] = load(dir, "piano", piano());
+        for (int i = 0; i < ANIMALS.length; i++) {
+            animalIds[i] = loadRaw(ctx, "animal_" + ANIMALS[i]);
+            animalNameIds[i] = loadRaw(ctx, "name_" + ANIMALS[i]);
+        }
+        for (int i = 0; i < COLOR_NAMES.length; i++) colorIds[i] = loadRaw(ctx, "color_" + COLOR_NAMES[i]);
+    }
+
+    private static int loadRaw(Context ctx, String name) {
+        int res = ctx.getResources().getIdentifier(name, "raw", ctx.getPackageName());
+        return res == 0 ? 0 : pool.load(ctx, res, 1);
+    }
+
+    /** Animal sound, then its Arabic name a moment later. Returns false if the clips are missing. */
+    public static boolean playAnimal(int i) {
+        if (!enabled || pool == null || i < 0 || i >= 6 || animalIds[i] == 0) return false;
+        pool.play(animalIds[i], 1f, 1f, 2, 0, 1f);
+        if (talk && animalNameIds[i] != 0) {
+            final int id = animalNameIds[i];
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (enabled) pool.play(id, 1f, 1f, 2, 0, 1f);
+                }
+            }, 1300);
+        }
+        return true;
+    }
+
+    /** Says a colour name in Arabic (red, yellow, pink, blue, green, purple, orange), not too often. */
+    public static void sayColor(int i) {
+        if (!enabled || !talk || pool == null || i < 0 || i >= 7 || colorIds[i] == 0) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - lastSpeech < 1500) return;
+        lastSpeech = now;
+        pool.play(colorIds[i], 1f, 1f, 2, 0, 1f);
     }
 
     /** Pick a random note from a pentatonic scale, so random taps always sound nice together. */
