@@ -12,8 +12,8 @@ import java.util.Random;
 
 /** Soft sound effects, synthesised at start-up so the app ships with no audio files. */
 public final class Sfx {
-    public static final int CHIME = 0, TWINKLE = 1, BLOOP = 2, POP = 3, BOING = 4, SAND = 5, XYLO = 6;
-    private static final int COUNT = 7;
+    public static final int CHIME = 0, TWINKLE = 1, BLOOP = 2, POP = 3, BOING = 4, SAND = 5, XYLO = 6, PIANO = 7;
+    private static final int COUNT = 8;
     private static final int SR = 22050;
     private static final float[] PENTA = {1f, 1.125f, 1.25f, 1.5f, 1.6667f, 2f};
 
@@ -41,6 +41,7 @@ public final class Sfx {
         ids[BOING] = load(dir, "boing", boing());
         ids[SAND] = load(dir, "sand", sand());
         ids[XYLO] = load(dir, "xylo", xylo());
+        ids[PIANO] = load(dir, "piano", piano());
     }
 
     /** Pick a random note from a pentatonic scale, so random taps always sound nice together. */
@@ -146,6 +147,19 @@ public final class Sfx {
             double w = 2 * Math.PI * f * t;
             float v = (float) (Math.sin(w) * Math.exp(-t * 5) + 0.3 * Math.sin(4 * w) * Math.exp(-t * 18) + 0.12 * Math.sin(9.9 * w) * Math.exp(-t * 45));
             s[n] = 0.45f * v * attack(t, 0.002f);
+        }
+        return s;
+    }
+
+    private static float[] piano() {
+        float[] s = buf(1.6f);
+        float f = 261.63f; // middle C; SoundPool rate 1..2 covers one octave up
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            double w = 2 * Math.PI * f * t;
+            double v = Math.sin(w) + 0.55 * Math.sin(2 * w) * Math.exp(-t * 1.5) + 0.3 * Math.sin(3 * w) * Math.exp(-t * 3)
+                    + 0.15 * Math.sin(4 * w) * Math.exp(-t * 5) + 0.08 * Math.sin(5.02 * w) * Math.exp(-t * 8);
+            s[n] = 0.3f * (float) v * attack(t, 0.004f) * (float) (0.6 * Math.exp(-t * 4) + 0.4 * Math.exp(-t * 1.2));
         }
         return s;
     }
