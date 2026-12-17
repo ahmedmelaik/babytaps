@@ -12,8 +12,9 @@ import java.util.Random;
 
 /** Soft sound effects, synthesised at start-up so the app ships with no audio files. */
 public final class Sfx {
-    public static final int CHIME = 0, TWINKLE = 1, BLOOP = 2, POP = 3, BOING = 4, SAND = 5, XYLO = 6, PIANO = 7;
-    private static final int COUNT = 8;
+    public static final int CHIME = 0, TWINKLE = 1, BLOOP = 2, POP = 3, BOING = 4, SAND = 5, XYLO = 6, PIANO = 7,
+            DRUM = 8, HORN = 9, WHOOSH = 10, CRACKLE = 11, DRIP = 12, SHAKER = 13;
+    private static final int COUNT = 14;
     private static final int SR = 22050;
     private static final float[] PENTA = {1f, 1.125f, 1.25f, 1.5f, 1.6667f, 2f};
 
@@ -51,6 +52,12 @@ public final class Sfx {
         ids[SAND] = load(dir, "sand", sand());
         ids[XYLO] = load(dir, "xylo", xylo());
         ids[PIANO] = load(dir, "piano", piano());
+        ids[DRUM] = load(dir, "drum", drum());
+        ids[HORN] = load(dir, "horn", horn());
+        ids[WHOOSH] = load(dir, "whoosh", whoosh());
+        ids[CRACKLE] = load(dir, "crackle", crackle());
+        ids[DRIP] = load(dir, "drip", drip());
+        ids[SHAKER] = load(dir, "shaker", shaker());
         for (int i = 0; i < ANIMALS.length; i++) {
             animalIds[i] = loadRaw(ctx, "animal_" + ANIMALS[i]);
             animalNameIds[L.AR][i] = loadRaw(ctx, "name_" + ANIMALS[i]);
@@ -208,6 +215,108 @@ public final class Sfx {
             double v = Math.sin(w) + 0.55 * Math.sin(2 * w) * Math.exp(-t * 1.5) + 0.3 * Math.sin(3 * w) * Math.exp(-t * 3)
                     + 0.15 * Math.sin(4 * w) * Math.exp(-t * 5) + 0.08 * Math.sin(5.02 * w) * Math.exp(-t * 8);
             s[n] = 0.3f * (float) v * attack(t, 0.004f) * (float) (0.6 * Math.exp(-t * 4) + 0.4 * Math.exp(-t * 1.2));
+        }
+        return s;
+    }
+
+    /** A soft, round tom drum: a falling sine with a little skin noise. */
+    private static float[] drum() {
+        float[] s = buf(0.6f);
+        Random r = new Random(11);
+        double ph = 0;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            float f = 110f + 90f * (float) Math.exp(-t * 18);
+            ph += 2 * Math.PI * f / SR;
+            float noise = (r.nextFloat() * 2 - 1) * 0.12f * (float) Math.exp(-t * 60);
+            s[n] = (0.75f * (float) Math.sin(ph) + noise) * attack(t, 0.002f) * (float) Math.exp(-t * 6);
+        }
+        return s;
+    }
+
+    /** A friendly two-tone "beep beep" toy-car horn. */
+    private static float[] horn() {
+        float[] s = buf(0.5f);
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            boolean first = t < 0.2f;
+            float lt = first ? t : t - 0.26f;
+            if (!first && lt < 0) continue;
+            float dur = 0.2f;
+            if (lt > dur) continue;
+            float f = first ? 440f : 554f;
+            double w = 2 * Math.PI * f * lt;
+            float env = (float) Math.sin(Math.PI * lt / dur);
+            s[n] = 0.28f * (float) (Math.sin(w) + 0.4 * Math.sin(2 * w) + 0.15 * Math.sin(3 * w)) * env;
+        }
+        return s;
+    }
+
+    /** A rising soft whistle, like a tiny rocket going up. */
+    private static float[] whoosh() {
+        float dur = 0.7f;
+        float[] s = buf(dur);
+        Random r = new Random(5);
+        double ph = 0;
+        float y = 0;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            float f = 500f + 900f * (t / dur);
+            ph += 2 * Math.PI * f / SR;
+            float x = r.nextFloat() * 2 - 1;
+            y += 0.2f * (x - y);
+            float env = (float) Math.sin(Math.PI * t / dur);
+            s[n] = (0.18f * (float) Math.sin(ph) + 0.25f * y) * env;
+        }
+        return s;
+    }
+
+    /** A gentle sparkly crackle (no loud bang) for fireworks. */
+    private static float[] crackle() {
+        float[] s = buf(0.9f);
+        Random r = new Random(9);
+        for (int k = 0; k < 40; k++) {
+            int start = (int) (r.nextFloat() * 0.7f * SR);
+            float f = 1500f + r.nextFloat() * 2500f;
+            float amp = 0.1f + r.nextFloat() * 0.12f;
+            for (int n = 0; n < SR * 0.05f && start + n < s.length; n++) {
+                float t = n / (float) SR;
+                s[start + n] += amp * (float) Math.sin(2 * Math.PI * f * t) * (float) Math.exp(-t * 90);
+            }
+        }
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            s[n] += 0.25f * (float) Math.sin(2 * Math.PI * 90 * t) * attack(t, 0.003f) * (float) Math.exp(-t * 14);
+        }
+        return s;
+    }
+
+    /** A water drop "plip". */
+    private static float[] drip() {
+        float dur = 0.16f;
+        float[] s = buf(dur);
+        double ph = 0;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            float f = 900f + 1400f * (t / dur);
+            ph += 2 * Math.PI * f / SR;
+            s[n] = 0.35f * (float) Math.sin(ph) * attack(t, 0.002f) * (float) Math.exp(-t * 28);
+        }
+        return s;
+    }
+
+    /** A short soft shaker / rattle. */
+    private static float[] shaker() {
+        float dur = 0.18f;
+        float[] s = buf(dur);
+        Random r = new Random(13);
+        float prev = 0;
+        for (int n = 0; n < s.length; n++) {
+            float t = n / (float) SR;
+            float x = r.nextFloat() * 2 - 1;
+            float hp = x - prev; // bright noise
+            prev = x;
+            s[n] = 0.22f * hp * attack(t, 0.01f) * (float) Math.exp(-t * 22);
         }
         return s;
     }
