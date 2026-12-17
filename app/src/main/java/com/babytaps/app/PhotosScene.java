@@ -127,7 +127,7 @@ public class PhotosScene extends SceneView {
             text.setTextSize(80 * dp);
             c.drawText("📷", w / 2f, h / 2f - 20 * dp, text);
             text.setTextSize(20 * dp);
-            c.drawText("ضيف صور العيلة من قائمة الأهل", w / 2f, h / 2f + 40 * dp, text);
+            c.drawText(L.t("ضيف صور العيلة من قائمة الأهل", "Add family photos from the parent menu"), w / 2f, h / 2f + 40 * dp, text);
             return;
         }
         Card front = null;

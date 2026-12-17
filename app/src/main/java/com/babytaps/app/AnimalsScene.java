@@ -10,8 +10,8 @@ import android.graphics.Shader;
 
 /** Peekaboo: tap a bush and a friendly animal pops out, waves hello, then hides again. */
 public class AnimalsScene extends SceneView {
-    private static final int CAT = 0, DOG = 1, BEAR = 2, CHICK = 3, FROG = 4, PIG = 5;
-    private static final int[] COLORS = {0xFFFFA94D, 0xFFC68B59, 0xFF9C6B4A, 0xFFFFD43B, 0xFF69DB7C, 0xFFFFB3C6};
+    private static final int CAT = 0, DOG = 1, BEAR = 2, CHICK = 3, FROG = 4, SHEEP = 5;
+    private static final int[] COLORS = {0xFFFFA94D, 0xFFC68B59, 0xFF9C6B4A, 0xFFFFD43B, 0xFF69DB7C, 0xFFF6E3CF};
     private static final float[] VOICE = {1.5f, 1.0f, 0.6f, 1.9f, 0.75f, 0.85f};
 
     private static class Spot {
@@ -149,10 +149,29 @@ public class AnimalsScene extends SceneView {
                 c.drawCircle(-0.72f, -0.72f, 0.18f, paint);
                 c.drawCircle(0.72f, -0.72f, 0.18f, paint);
                 break;
-            case PIG:
-                paint.setColor(dark);
-                tri(c, -0.8f, -0.45f, -0.75f, -1.1f, -0.3f, -0.8f);
-                tri(c, 0.8f, -0.45f, 0.75f, -1.1f, 0.3f, -0.8f);
+            case SHEEP:
+                // floppy ears, then a fluffy wool cloud around the face
+                paint.setColor(0xFFB08A6E);
+                c.save();
+                c.rotate(-25, -1.0f, -0.25f);
+                oval.set(-1.45f, -0.45f, -0.75f, -0.05f);
+                c.drawOval(oval, paint);
+                c.restore();
+                c.save();
+                c.rotate(25, 1.0f, -0.25f);
+                oval.set(0.75f, -0.45f, 1.45f, -0.05f);
+                c.drawOval(oval, paint);
+                c.restore();
+                paint.setColor(0xFFE9ECEF);
+                for (int k = 0; k < 9; k++) {
+                    double a = Math.PI * (1.05 + k * 0.1);
+                    c.drawCircle((float) Math.cos(a) * 0.95f, (float) Math.sin(a) * 0.95f - 0.05f, 0.36f, paint);
+                }
+                paint.setColor(0xFFFFFFFF);
+                for (int k = 0; k < 9; k++) {
+                    double a = Math.PI * (1.05 + k * 0.1);
+                    c.drawCircle((float) Math.cos(a) * 0.9f, (float) Math.sin(a) * 0.9f - 0.1f, 0.3f, paint);
+                }
                 break;
             case FROG:
                 paint.setColor(col);
@@ -247,14 +266,16 @@ public class AnimalsScene extends SceneView {
                 c.drawArc(oval, 25, 130, false, line);
                 line.setStrokeWidth(0.07f);
                 break;
-            case PIG:
-                paint.setColor(dark);
-                oval.set(-0.32f, 0.0f, 0.32f, 0.4f);
+            case SHEEP:
+                // a little tuft of wool on the forehead, a soft nose and a smile
+                paint.setColor(0xFFFFFFFF);
+                c.drawCircle(-0.22f, -0.78f, 0.24f, paint);
+                c.drawCircle(0.22f, -0.78f, 0.24f, paint);
+                c.drawCircle(0f, -0.9f, 0.26f, paint);
+                paint.setColor(0xFF8F5E4A);
+                oval.set(-0.16f, 0.12f, 0.16f, 0.3f);
                 c.drawOval(oval, paint);
-                paint.setColor(0xFF8F3F5A);
-                c.drawCircle(-0.12f, 0.2f, 0.06f, paint);
-                c.drawCircle(0.12f, 0.2f, 0.06f, paint);
-                smile(c, 0.55f, 0.14f);
+                smile(c, 0.42f, 0.16f);
                 break;
             default:
                 break;

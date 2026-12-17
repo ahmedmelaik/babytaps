@@ -56,6 +56,6 @@ public class SleepScene extends SceneView {
         }
         paint.setColor(0x88FFFFFF);
         paint.setTextSize(22 * dp);
-        c.drawText("تصبح على خير 🌙", cx, cy + r * 1.9f, paint);
+        c.drawText(L.t("تصبح على خير 🌙", "Good night 🌙"), cx, cy + r * 1.9f, paint);
     }
 }
