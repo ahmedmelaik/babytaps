@@ -25,12 +25,12 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk Babytaps.apk
+          cp app/build/outputs/apk/release/app-release.apk BabyPlaytime.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Babytaps-apk
-          path: Babytaps.apk
+          name: BabyPlaytime-apk
+          path: BabyPlaytime.apk
 
       # On main, keep a "latest" release with the newest APK so it can be downloaded from the phone.
       - name: Publish latest release
@@ -39,4 +39,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Babytaps.apk --title "Babytaps (latest)" --notes "Newest build from main (${GITHUB_SHA::7})." --latest
+          gh release create latest BabyPlaytime.apk --title "Baby Playtime (latest)" --notes "Newest build from main (${GITHUB_SHA::7})." --latest

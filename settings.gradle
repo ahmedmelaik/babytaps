@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = 'Babytaps'
+rootProject.name = 'BabyPlaytime'
 include ':app'

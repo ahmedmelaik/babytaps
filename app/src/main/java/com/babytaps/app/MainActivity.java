@@ -28,9 +28,27 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     private static final long HOLD_MS = 3000;
     private static final long AUTO_MS = 3 * 60 * 1000;
-    private static final String[] NAMES = {"✨ النجوم", "🌊 البحر والمية", "🏖️ الرمل", "🧸 الأشكال", "🫧 الفقاعات",
-            "🎵 الإكسيليفون", "🌈 الرسم بالنور", "🐶 الحيوانات", "🌟 اليراعات", "🧱 أشكال بتقع",
-            "🎹 البيانو", "🌷 الجنينة", "📷 صور العيلة"};
+    /** Scene names and one-line descriptions, {Arabic, English}. */
+    private static final String[][] NAMES = {
+            {"✨ النجوم", "✨ Stars"}, {"🌊 البحر والمية", "🌊 Water"}, {"🏖️ الرمل", "🏖️ Sand"},
+            {"🧸 الأشكال", "🧸 Shapes"}, {"🫧 الفقاعات", "🫧 Bubbles"}, {"🎵 الإكسيليفون", "🎵 Xylophone"},
+            {"🌈 الرسم بالنور", "🌈 Light painting"}, {"🐶 الحيوانات", "🐶 Animals"}, {"🌟 اليراعات", "🌟 Fireflies"},
+            {"🧱 أشكال بتقع", "🧱 Falling shapes"}, {"🎹 البيانو", "🎹 Piano"}, {"🌷 الجنينة", "🌷 Garden"},
+            {"📷 صور العيلة", "📷 Family photos"}};
+    private static final String[][] DESCS = {
+            {"كل لمسة بتفرقع نجوم ملوّنة", "Every tap bursts into colourful stars"},
+            {"موجات مية وسمك بيعوم", "Water ripples and swimming fish"},
+            {"الصباع بيرسم في الرمل", "Draw with a finger in the sand"},
+            {"أشكال ضاحكة تتسحب وتترمي", "Smiling shapes to drag and throw"},
+            {"فقاعات صابون تتفرقع", "Soap bubbles to pop"},
+            {"أعمدة ملوّنة بتعزف نوتات", "Rainbow bars that play notes"},
+            {"رسم بنور بيلمع ويختفي", "Glowing paint that fades away"},
+            {"حيوانات بتطلع من ورا الشجر", "Animals peek out of the bushes"},
+            {"يراعات منورة بتمشي ورا الصباع", "Glowing fireflies follow the finger"},
+            {"أشكال بتقع وتتنطط", "Shapes drop and bounce"},
+            {"بيانو كبير بقلوب ونوتات", "A big piano with hearts and notes"},
+            {"ورد بيطلع وفراشات", "Flowers grow and butterflies visit"},
+            {"صور العيلة بتكبر لما يلمسها", "Family photos grow when touched"}};
     private static final int PHOTOS = 12;
     private static final int REQ_PHOTOS = 1, REQ_MIC = 2;
     private static final int[] TIMER_OPTIONS = {0, 10, 20, 30, 45};
@@ -113,6 +131,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("babytaps", MODE_PRIVATE);
         Sfx.enabled = prefs.getBoolean("sound", true);
         Sfx.talk = prefs.getBoolean("talk", true);
+        L.load(prefs);
         Sfx.init(this);
         Voice.init(this);
         Voice.enabled = prefs.getBoolean("voice", true);
@@ -134,6 +153,7 @@ public class MainActivity extends Activity {
         gate = new GateView(this);
         root.addView(gate, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        root.setLayoutDirection(L.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
 
         win.getDecorView().setOnSystemUiVisibilityChangeListener(new View.OnSystemUiVisibilityChangeListener() {
             @Override
@@ -153,19 +173,32 @@ public class MainActivity extends Activity {
     // ---------- first-run introduction for the parent ----------
 
     private static final String[][] INTRO = {
-            {"👶", "أهلاً بيك في Babytaps",
+            {"👶", "أهلاً بيك في Baby Playtime",
                     "تطبيق لمس للأطفال الصغيرين.\n" + "فيه ١٣ شاشة ملوّنة، وكل لمسة بتعمل صوت وحركة حلوة.\n\n"
-                            + "مافيهوش إنترنت ولا إعلانات ولا مشتريات."},
-            {"🔒", "قائمة الأهل",
+                            + "مافيهوش إنترنت ولا إعلانات ولا مشتريات.",
+                    "Welcome to Baby Playtime",
+                    "A touch app for little ones.\n" + "13 colourful screens, and every touch makes a gentle sound and movement.\n\n"
+                            + "No internet, no ads, no purchases."},
+            {"🔒", L.t("قائمة الأهل", "Parent menu"),
                     "فوق على اليمين فيه دايرة صغيرة باهتة.\n\n"
                             + "اضغط عليها وسيب صباعك ٣ ثواني لحد ما الدايرة تتملي، هتفتحلك قائمة الأهل.\n\n"
-                            + "منها تختار الشاشة، وتحدد وقت اللعب، وتقفل الصوت، وتخرج من التطبيق."},
+                            + "منها تختار الشاشة، وتحدد وقت اللعب، وتقفل الصوت، وتغيّر اللغة، وتخرج من التطبيق.",
+                    "Parent menu",
+                    "There is a small faint circle in the top corner.\n\n"
+                            + "Press it and keep your finger there for 3 seconds until the circle fills up, and the parent menu opens.\n\n"
+                            + "From there you pick the screen, set play time, turn sound off, change the language and leave the app."},
             {"📌", "عشان البيبي مايخرجش من التطبيق",
                     "مرة واحدة بس:\n\n"
                             + "١. افتح إعدادات الأمان، وشغّل «تثبيت التطبيق» (App pinning). في سامسونج اسمها «تثبيت النوافذ».\n\n"
                             + "٢. شغّل كمان «طلب رمز PIN قبل إلغاء التثبيت».\n\n"
                             + "٣. لما تضغط «ابدأ اللعب»، أندرويد هيسألك «تثبيت التطبيق؟»، اضغط موافق.\n\n"
-                            + "كده زرار الهوم والرجوع مش هيشتغلوا لحد ما تخرج من قائمة الأهل."}
+                            + "كده زرار الهوم والرجوع مش هيشتغلوا لحد ما تخرج من قائمة الأهل.",
+                    "Keep the baby inside the app",
+                    "Just once:\n\n"
+                            + "1. Open security settings and turn on \"App pinning\" (on Samsung: \"Pin windows\").\n\n"
+                            + "2. Also turn on \"Ask for PIN before unpinning\".\n\n"
+                            + "3. When you tap \"Start playing\", Android asks \"Pin this app?\". Tap OK.\n\n"
+                            + "Home and Back then stay blocked until you exit from the parent menu."}
     };
 
     private void showIntro(final int page) {
@@ -191,7 +224,7 @@ public class MainActivity extends Activity {
         box.addView(icon);
 
         TextView title = new TextView(this);
-        title.setText(INTRO[page][1]);
+        title.setText(L.t(INTRO[page][1], INTRO[page][3]));
         title.setTextColor(Color.WHITE);
         title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -200,7 +233,7 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView body = new TextView(this);
-        body.setText(INTRO[page][2]);
+        body.setText(L.t(INTRO[page][2], INTRO[page][4]));
         body.setTextColor(0xDDFFFFFF);
         body.setTextSize(18);
         body.setGravity(Gravity.CENTER);
@@ -220,7 +253,7 @@ public class MainActivity extends Activity {
 
         boolean last = page == INTRO.length - 1;
         if (last) {
-            Button settings = button("⚙️ افتح إعدادات الأمان", 0xFF3B3B6B, Color.WHITE);
+            Button settings = button(L.t("⚙️ افتح إعدادات الأمان", "⚙️ Open security settings"), 0xFF3B3B6B, Color.WHITE);
             settings.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -229,7 +262,7 @@ public class MainActivity extends Activity {
             });
             box.addView(settings);
         }
-        Button next = button(last ? "🎉 ابدأ اللعب" : "التالي ←", 0xFF51CF66, Color.WHITE);
+        Button next = button(last ? L.t("🎉 ابدأ اللعب", "🎉 Start playing") : L.t("التالي ←", "Next →"), 0xFF51CF66, Color.WHITE);
         next.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -244,7 +277,7 @@ public class MainActivity extends Activity {
         });
         box.addView(next);
         if (page > 0) {
-            Button back = button("→ رجوع", 0x00000000, 0xCCFFFFFF);
+            Button back = button(L.t("→ رجوع", "← Back"), 0x00000000, 0xCCFFFFFF);
             back.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -284,7 +317,11 @@ public class MainActivity extends Activity {
         sceneIndex = i;
         sleeping = false;
         prefs.edit().putInt("scene", i).apply();
-        View v;
+        setSceneView(createScene(i));
+    }
+
+    private SceneView createScene(int i) {
+        SceneView v;
         switch (i) {
             case 1: v = new WaterScene(this); break;
             case 2: v = new SandScene(this); break;
@@ -300,7 +337,103 @@ public class MainActivity extends Activity {
             case PHOTOS: v = new PhotosScene(this); break;
             default: v = new StarsScene(this); break;
         }
-        setSceneView(v);
+        return v;
+    }
+
+    // ---------- small pictures of each screen for the parent menu ----------
+
+    private static android.graphics.Bitmap[] thumbs;
+
+    /**
+     * Draws a still picture of a screen: lays it out at half the screen size, plays a few
+     * pretend touches with the sound muted, lets it run for a moment, then paints one frame.
+     */
+    private android.graphics.Bitmap thumbnail(int i, int tw, int th) {
+        if (thumbs == null) thumbs = new android.graphics.Bitmap[NAMES.length];
+        if (thumbs[i] != null) return thumbs[i];
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(tw, th, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(bmp);
+        boolean sound = Sfx.enabled;
+        Sfx.enabled = false;
+        try {
+            int w = Math.max(tw, getResources().getDisplayMetrics().widthPixels / 2);
+            int h = Math.max(1, Math.round(w * th / (float) tw));
+            SceneView v = createScene(i);
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+            v.layout(0, 0, w, h);
+            float dt = 1f / 30f;
+            float[][] taps = {{0.3f, 0.35f}, {0.7f, 0.6f}, {0.5f, 0.75f}, {0.2f, 0.7f}, {0.8f, 0.3f}};
+            for (int k = 0; k < 45; k++) {
+                if (k < taps.length * 4 && k % 4 == 0) {
+                    float[] p = taps[k / 4];
+                    v.onDown(k, p[0] * w, p[1] * h);
+                }
+                if (k % 4 == 1 && k / 4 < taps.length) {
+                    float[] p = taps[k / 4];
+                    v.onMove(k - 1, p[0] * w + 0.08f * w, p[1] * h + 0.03f * h);
+                }
+                if (k % 4 == 3 && k / 4 < taps.length) v.onUp(k - 3, taps[k / 4][0] * w + 0.1f * w, taps[k / 4][1] * h);
+                v.time += dt;
+                v.update(dt);
+            }
+            c.scale(tw / (float) w, th / (float) h);
+            v.render(c);
+        } catch (Throwable t) {
+            c.drawColor(0xFF3B3B6B);
+        } finally {
+            Sfx.enabled = sound;
+        }
+        thumbs[i] = bmp;
+        return bmp;
+    }
+
+    /** A card in the parent menu: picture of the screen, its name and what it does. */
+    private View sceneCard(final int i, int cardW) {
+        boolean current = i == sceneIndex && !sleeping;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (6 * dp);
+        card.setPadding(pad, pad, pad, (int) (10 * dp));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(current ? 0xFFFFC234 : 0xFFFFFFFF);
+        bg.setCornerRadius(16 * dp);
+        card.setBackground(bg);
+
+        int imgW = cardW - 2 * pad, imgH = Math.round(imgW * 0.62f);
+        android.widget.ImageView img = new android.widget.ImageView(this);
+        img.setImageBitmap(thumbnail(i, imgW, imgH));
+        img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable clip = new GradientDrawable();
+        clip.setCornerRadius(12 * dp);
+        clip.setColor(0xFF000000);
+        img.setBackground(clip);
+        img.setClipToOutline(true);
+        card.addView(img, new LinearLayout.LayoutParams(imgW, imgH));
+
+        TextView name = new TextView(this);
+        name.setText(L.t(NAMES[i][0], NAMES[i][1]));
+        name.setTextColor(0xFF1D1D35);
+        name.setTextSize(16);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setPadding((int) (4 * dp), (int) (8 * dp), (int) (4 * dp), 0);
+        card.addView(name);
+
+        TextView desc = new TextView(this);
+        desc.setText(L.t(DESCS[i][0], DESCS[i][1]));
+        desc.setTextColor(0xFF55557A);
+        desc.setTextSize(13);
+        desc.setPadding((int) (4 * dp), (int) (2 * dp), (int) (4 * dp), 0);
+        card.addView(desc);
+
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showScene(i);
+                scheduleSleep();
+                closeMenu();
+            }
+        });
+        return card;
     }
 
     /** Swaps the scene with a short fade from black so changes feel soft. */
@@ -465,7 +598,7 @@ public class MainActivity extends Activity {
         box.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("قائمة الأهل");
+        title.setText(L.t("قائمة الأهل", "Parent menu"));
         title.setTextColor(Color.WHITE);
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -473,7 +606,7 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView hint = new TextView(this);
-        hint.setText("اختار الشاشة");
+        hint.setText(L.t("اختار الشاشة", "Pick a screen"));
         hint.setTextColor(0xAAFFFFFF);
         hint.setTextSize(15);
         hint.setGravity(Gravity.CENTER);
@@ -481,35 +614,42 @@ public class MainActivity extends Activity {
         box.addView(hint);
 
         int gridW = menuWidth();
+        int cols = gridW > 520 * dp ? 3 : 2;
+        int gap = (int) (4 * dp);
+        int cardW = gridW / cols - 2 * gap;
         LinearLayout row = null;
         for (int i = 0; i < NAMES.length; i++) {
-            final int idx = i;
-            if (i % 2 == 0) {
+            if (i % cols == 0) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 box.addView(row, new LinearLayout.LayoutParams(gridW, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
-            Button b = button(NAMES[i], i == sceneIndex && !sleeping ? 0xFFFFC234 : 0xFFFFFFFF, 0xFF1D1D35);
-            b.setTextSize(16);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            lp.setMargins((int) (4 * dp), (int) (4 * dp), (int) (4 * dp), (int) (4 * dp));
-            b.setLayoutParams(lp);
-            b.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    showScene(idx);
-                    scheduleSleep();
-                    closeMenu();
-                }
-            });
-            row.addView(b);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, ViewGroup.LayoutParams.MATCH_PARENT);
+            lp.setMargins(gap, gap, gap, gap);
+            row.addView(sceneCard(i, cardW), lp);
         }
+        TextView space = new TextView(this);
+        space.setHeight((int) (8 * dp));
+        box.addView(space);
+
+        Button langB = button("🌐 " + L.t("اللغة", "Language") + ": " + L.LABELS[L.lang], 0xFF3B3B6B, Color.WHITE);
+        langB.setTextSize(15);
+        langB.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                L.set(prefs, L.lang == L.AR ? L.EN : L.AR);
+                applyLanguage();
+                closeMenu();
+                showMenu();
+            }
+        });
+        box.addView(langB);
 
         int minutes = prefs.getInt("timer", 0);
         int ti = 0;
         for (int k = 0; k < TIMER_OPTIONS.length; k++) if (TIMER_OPTIONS[k] == minutes) ti = k;
         final int nextMinutes = TIMER_OPTIONS[(ti + 1) % TIMER_OPTIONS.length];
-        Button timerB = button(minutes == 0 ? "⏰ وقت اللعب: مفتوح" : "⏰ وقت اللعب: " + minutes + " دقيقة، وبعدها شاشة النوم", 0xFF3B3B6B, Color.WHITE);
+        Button timerB = button(minutes == 0 ? L.t("⏰ وقت اللعب: مفتوح", "⏰ Play time: unlimited") : L.t("⏰ وقت اللعب: " + minutes + " دقيقة، وبعدها شاشة النوم", "⏰ Play time: " + minutes + " minutes, then the sleep screen"), 0xFF3B3B6B, Color.WHITE);
         timerB.setTextSize(15);
         timerB.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -523,7 +663,7 @@ public class MainActivity extends Activity {
         box.addView(timerB);
 
         final boolean auto = prefs.getBoolean("auto", false);
-        Button autoB = button(auto ? "تغيير الشاشة لوحدها كل ٣ دقايق: شغّال" : "تغيير الشاشة لوحدها كل ٣ دقايق: مقفول", 0xFF3B3B6B, Color.WHITE);
+        Button autoB = button(auto ? L.t("تغيير الشاشة لوحدها كل ٣ دقايق: شغّال", "Change screen every 3 minutes: on") : L.t("تغيير الشاشة لوحدها كل ٣ دقايق: مقفول", "Change screen every 3 minutes: off"), 0xFF3B3B6B, Color.WHITE);
         autoB.setTextSize(15);
         autoB.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -537,7 +677,7 @@ public class MainActivity extends Activity {
         });
         box.addView(autoB);
 
-        Button soundB = button(Sfx.enabled ? "الصوت: شغّال 🔊" : "الصوت: مقفول 🔇", 0xFF3B3B6B, Color.WHITE);
+        Button soundB = button(Sfx.enabled ? L.t("الصوت: شغّال 🔊", "Sound: on 🔊") : L.t("الصوت: مقفول 🔇", "Sound: off 🔇"), 0xFF3B3B6B, Color.WHITE);
         soundB.setTextSize(15);
         soundB.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -550,7 +690,7 @@ public class MainActivity extends Activity {
         });
         box.addView(soundB);
 
-        Button talkB = button(Sfx.talk ? "🗣️ أسامي الحيوانات والألوان: شغّال" : "🗣️ أسامي الحيوانات والألوان: مقفول", 0xFF3B3B6B, Color.WHITE);
+        Button talkB = button(Sfx.talk ? L.t("🗣️ أسامي الحيوانات والألوان: شغّال", "🗣️ Animal and colour names: on") : L.t("🗣️ أسامي الحيوانات والألوان: مقفول", "🗣️ Animal and colour names: off"), 0xFF3B3B6B, Color.WHITE);
         talkB.setTextSize(15);
         talkB.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -564,7 +704,7 @@ public class MainActivity extends Activity {
         box.addView(talkB);
 
         final boolean vib = prefs.getBoolean("vibrate", true);
-        Button vibB = button(vib ? "📳 اهتزاز مع اللمس: شغّال" : "📳 اهتزاز مع اللمس: مقفول", 0xFF3B3B6B, Color.WHITE);
+        Button vibB = button(vib ? L.t("📳 اهتزاز مع اللمس: شغّال", "📳 Vibrate on touch: on") : L.t("📳 اهتزاز مع اللمس: مقفول", "📳 Vibrate on touch: off"), 0xFF3B3B6B, Color.WHITE);
         vibB.setTextSize(15);
         vibB.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -576,7 +716,7 @@ public class MainActivity extends Activity {
         });
         box.addView(vibB);
 
-        Button voiceB = button("🎙️ سجّل صوتك للبيبي", 0xFF3B3B6B, Color.WHITE);
+        Button voiceB = button(L.t("🎙️ سجّل صوتك للبيبي", "🎙️ Record your voice for the baby"), 0xFF3B3B6B, Color.WHITE);
         voiceB.setTextSize(15);
         voiceB.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -587,7 +727,7 @@ public class MainActivity extends Activity {
         box.addView(voiceB);
 
         int photoCount = PhotoStore.list(this).length;
-        Button photosB = button(photoCount == 0 ? "📷 ضيف صور العيلة" : "📷 ضيف صور تانية (" + photoCount + " من " + PhotoStore.MAX + ")", 0xFF3B3B6B, Color.WHITE);
+        Button photosB = button(photoCount == 0 ? L.t("📷 ضيف صور العيلة", "📷 Add family photos") : L.t("📷 ضيف صور تانية (" + photoCount + " من " + PhotoStore.MAX + ")", "📷 Add more photos (" + photoCount + " of " + PhotoStore.MAX + ")"), 0xFF3B3B6B, Color.WHITE);
         photosB.setTextSize(15);
         photosB.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -597,12 +737,13 @@ public class MainActivity extends Activity {
         });
         box.addView(photosB);
         if (photoCount > 0) {
-            Button clearB = button("🗑️ امسح صور العيلة", 0xFF3B3B6B, 0xFFFFA8A8);
+            Button clearB = button(L.t("🗑️ امسح صور العيلة", "🗑️ Delete family photos"), 0xFF3B3B6B, 0xFFFFA8A8);
             clearB.setTextSize(15);
             clearB.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     PhotoStore.clear(MainActivity.this);
+                    if (thumbs != null) thumbs[PHOTOS] = null;
                     if (sceneIndex == PHOTOS) showScene(PHOTOS);
                     closeMenu();
                     showMenu();
@@ -611,7 +752,7 @@ public class MainActivity extends Activity {
             box.addView(clearB);
         }
 
-        Button help = button("📖 طريقة الاستخدام وقفل الخروج", 0xFF3B3B6B, Color.WHITE);
+        Button help = button(L.t("📖 طريقة الاستخدام وقفل الخروج", "📖 How to use and lock the app"), 0xFF3B3B6B, Color.WHITE);
         help.setTextSize(15);
         help.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -621,7 +762,7 @@ public class MainActivity extends Activity {
         });
         box.addView(help);
 
-        Button resume = button(sleeping ? "▶ صحّي ورجوع للعب" : "▶ رجوع للعب", 0xFF51CF66, Color.WHITE);
+        Button resume = button(sleeping ? L.t("▶ صحّي ورجوع للعب", "▶ Wake up and play") : L.t("▶ رجوع للعب", "▶ Back to play"), 0xFF51CF66, Color.WHITE);
         resume.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -634,7 +775,7 @@ public class MainActivity extends Activity {
         });
         box.addView(resume);
 
-        Button exit = button("خروج من التطبيق", 0xFFFF5A5F, Color.WHITE);
+        Button exit = button(L.t("خروج من التطبيق", "Exit the app"), 0xFFFF5A5F, Color.WHITE);
         exit.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -650,6 +791,14 @@ public class MainActivity extends Activity {
         menu = overlay;
         handler.removeCallbacks(closeMenuRunnable);
         handler.postDelayed(closeMenuRunnable, 20000);
+    }
+
+    /** Mirrors the layout for Arabic and redraws screens that show text. */
+    private void applyLanguage() {
+        root.setLayoutDirection(L.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        if (thumbs != null && thumbs[PHOTOS] != null) thumbs[PHOTOS] = null; // its empty-state text is translated
+        if (sceneIndex == PHOTOS && !sleeping) showScene(PHOTOS);
+        if (sleeping) setSceneView(new SleepScene(this));
     }
 
     private void closeMenu() {
@@ -695,6 +844,7 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 for (android.net.Uri u : uris) PhotoStore.add(MainActivity.this, u);
+                if (thumbs != null) thumbs[PHOTOS] = null;
                 handler.post(new Runnable() {
                     @Override
                     public void run() {
@@ -723,7 +873,7 @@ public class MainActivity extends Activity {
         box.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("🎙️ صوتك للبيبي");
+        title.setText(L.t("🎙️ صوتك للبيبي", "🎙️ Your voice for the baby"));
         title.setTextColor(Color.WHITE);
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -731,14 +881,14 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView body = new TextView(this);
-        body.setText("سجّل كلمة قصيرة، زي اسمه أو «برافو يا حبيبي».\nهتطلع كل شوية وهو بيلعب، وكمان لما يلمس صورة من صور العيلة.");
+        body.setText(L.t("سجّل كلمة قصيرة، زي اسمه أو «برافو يا حبيبي».\nهتطلع كل شوية وهو بيلعب، وكمان لما يلمس صورة من صور العيلة.", "Record a short word, like the baby's name or \"Well done!\".\nIt plays now and then during play, and when a family photo is touched."));
         body.setTextColor(0xDDFFFFFF);
         body.setTextSize(17);
         body.setGravity(Gravity.CENTER);
         body.setPadding(0, (int) (10 * dp), 0, (int) (14 * dp));
         box.addView(body, new LinearLayout.LayoutParams(menuWidth(), ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        final Button rec = button(Voice.exists() ? "⏺ سجّل تاني (٣ ثواني)" : "⏺ سجّل (٣ ثواني)", 0xFFFF5A5F, Color.WHITE);
+        final Button rec = button(Voice.exists() ? L.t("⏺ سجّل تاني (٣ ثواني)", "⏺ Record again (3 seconds)") : L.t("⏺ سجّل (٣ ثواني)", "⏺ Record (3 seconds)"), 0xFFFF5A5F, Color.WHITE);
         rec.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -755,7 +905,7 @@ public class MainActivity extends Activity {
         recordButton = rec;
 
         if (Voice.exists()) {
-            Button play = button("▶ اسمع التسجيل", 0xFF51CF66, Color.WHITE);
+            Button play = button(L.t("▶ اسمع التسجيل", "▶ Play the recording"), 0xFF51CF66, Color.WHITE);
             play.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -767,7 +917,7 @@ public class MainActivity extends Activity {
             });
             box.addView(play);
 
-            Button onoff = button(Voice.enabled ? "صوتك مع اللعب: شغّال" : "صوتك مع اللعب: مقفول", 0xFF3B3B6B, Color.WHITE);
+            Button onoff = button(Voice.enabled ? L.t("صوتك مع اللعب: شغّال", "Your voice during play: on") : L.t("صوتك مع اللعب: مقفول", "Your voice during play: off"), 0xFF3B3B6B, Color.WHITE);
             onoff.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -778,7 +928,7 @@ public class MainActivity extends Activity {
             });
             box.addView(onoff);
 
-            Button del = button("🗑️ امسح التسجيل", 0xFF3B3B6B, 0xFFFFA8A8);
+            Button del = button(L.t("🗑️ امسح التسجيل", "🗑️ Delete the recording"), 0xFF3B3B6B, 0xFFFFA8A8);
             del.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -789,7 +939,7 @@ public class MainActivity extends Activity {
             box.addView(del);
         }
 
-        Button back = button("رجوع للعب", 0x00000000, 0xCCFFFFFF);
+        Button back = button(L.t("رجوع للعب", "Back to play"), 0x00000000, 0xCCFFFFFF);
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -809,7 +959,7 @@ public class MainActivity extends Activity {
 
     private void record(final Button rec) {
         if (!Voice.startRecording()) {
-            rec.setText("مقدرتش أسجّل، جرّب تاني");
+            rec.setText(L.t("مقدرتش أسجّل، جرّب تاني", "Could not record, try again"));
             return;
         }
         final long start = SystemClock.uptimeMillis();
@@ -818,7 +968,7 @@ public class MainActivity extends Activity {
             public void run() {
                 long left = 3000 - (SystemClock.uptimeMillis() - start);
                 if (left > 0) {
-                    rec.setText("🔴 بيسجّل... " + (left / 1000 + 1));
+                    rec.setText(L.t("🔴 بيسجّل... ", "🔴 Recording... ") + (left / 1000 + 1));
                     handler.postDelayed(this, 200);
                 } else {
                     Voice.stopRecording();
